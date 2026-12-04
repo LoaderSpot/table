@@ -1,4 +1,31 @@
 {
+  "1.3.13.2971": {
+    "fullversion": "1.3.13.2971.g9513519603e5",
+    "mac": {
+      "arm64": {
+        "url": "https://loadspot.amd64fox1.workers.dev/download/spotify-autoupdate-1.3.13.2971.g9513519603e5-arm64.tbz",
+        "date": "04.12.2026",
+        "size": 178468372
+      },
+      "intel": {
+        "url": "https://loadspot.amd64fox1.workers.dev/download/spotify-autoupdate-1.3.13.2971.g9513519603e5-x86_64.tbz",
+        "date": "04.12.2026",
+        "size": 197036933
+      }
+    },
+    "win": {
+      "arm64": {
+        "url": "https://loadspot.amd64fox1.workers.dev/download/spotify_installer-1.3.13.2971.g9513519603e5-arm64.exe",
+        "date": "04.12.2026",
+        "size": 148277544
+      },
+      "x64": {
+        "url": "https://loadspot.amd64fox1.workers.dev/download/spotify_installer-1.3.13.2971.g9513519603e5-x64.exe",
+        "date": "04.12.2026",
+        "size": 165806048
+      }
+    }
+  },
   "1.3.12.2781": {
     "fullversion": "1.3.12.2781.g1dd5c2566d12",
     "mac": {
