@@ -22,7 +22,14 @@ async function createFixture() {
     const headingScroller = makeScroller();
     const table = { tHead: { rows: [{ cells }] }, getBoundingClientRect: () => ({ width: state.visible ? state.width : 0 }) };
     const heading = { style: makeStyle(), querySelectorAll: () => columns };
-    const backdrop = { style: makeStyle(), hidden: true };
+    const backdropClasses = new Set();
+    const backdrop = {
+        style: makeStyle(),
+        classList: {
+            contains: name => backdropClasses.has(name),
+            toggle: (name, enabled) => enabled ? backdropClasses.add(name) : backdropClasses.delete(name)
+        }
+    };
     const navigation = { style: makeStyle(), getBoundingClientRect: () => ({ height: 64 }) };
     const title = { style: makeStyle() };
     const heroClasses = new Set();
@@ -103,6 +110,7 @@ test('the same hero title shrinks into the header and reverses with scrolling', 
     fixture.flush();
     const filterOpacity = Number(fixture.toolbar.style.getPropertyValue('--intro-opacity'));
     assert.ok(filterOpacity > 0 && filterOpacity < 1);
+    assert.equal(fixture.backdrop.classList.contains('has-scrim'), true);
     assert.match(fixture.hero.style.getPropertyValue('transform'), /scale\(0\./);
     fixture.state.scrollY = 300;
     fixture.scroll();
@@ -111,6 +119,7 @@ test('the same hero title shrinks into the header and reverses with scrolling', 
     assert.equal(fixture.hero.style.getPropertyValue('font-size'), '20px');
     assert.match(fixture.hero.style.getPropertyValue('transform'), /scale\(1\)$/);
     assert.equal(fixture.toolbar.inert, true);
+    assert.equal(fixture.backdrop.classList.contains('has-scrim'), false);
     assert.equal(fixture.classes.has('is-pinned'), true);
     fixture.state.scrollY = 0;
     fixture.scroll();
@@ -161,14 +170,14 @@ test('hiding the table clears its appearance and reserved scroll space', async (
     fixture.flush();
     assert.equal(fixture.classes.has('is-pinned'), false);
     assert.equal(fixture.rootStyle.get('--table-heading-height'), '0px');
-    assert.equal(fixture.backdrop.hidden, true);
+    assert.equal(fixture.backdrop.classList.contains('is-morphing'), false);
     assert.equal(fixture.heroOrigin.hidden, true);
     assert.equal(fixture.hero.style.getPropertyValue('font-size'), '');
     fixture.state.visible = true;
     fixture.resize();
     fixture.flush();
     assert.equal(fixture.rootStyle.get('--table-heading-height'), '88px');
-    assert.equal(fixture.backdrop.hidden, false);
+    assert.equal(fixture.backdrop.classList.contains('is-morphing'), true);
 });
 
 test('reduced motion disables intro movement and the gradient sweep', async () => {

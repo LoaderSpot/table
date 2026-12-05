@@ -77,7 +77,7 @@ export function initStickyTableHeader() {
 
     function updateMorph() {
         pendingMorphFrame = null;
-        backdrop.hidden = !visible;
+        backdrop.classList.toggle('is-morphing', visible);
         const distance = Math.max(1, sentinel.getBoundingClientRect().top + window.scrollY - contextHeight);
         const progress = visible ? Math.max(0, Math.min(1, window.scrollY / distance)) : 0;
         const reduced = motion.matches;
@@ -93,7 +93,9 @@ export function initStickyTableHeader() {
         const barHeight = navigationHeight + (headingHeight - navigationHeight) * blend;
         setStyle(backdrop, '--morph-bar-height', `${barHeight}px`);
         const remainingIntro = Math.max(0, distance + headingHeight - window.scrollY - barHeight);
-        setStyle(backdrop, '--morph-scrim-height', `${reduced ? 0 : remainingIntro * smooth(0, 0.45, progress)}px`);
+        const scrimHeight = reduced ? 0 : remainingIntro * smooth(0, 0.45, progress);
+        setStyle(backdrop, '--morph-scrim-height', `${scrimHeight}px`);
+        backdrop.classList.toggle('has-scrim', scrimHeight > 0);
         shell.classList.toggle('is-pinned', visible && progress >= 1);
     }
 

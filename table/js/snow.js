@@ -1,9 +1,10 @@
 const SNOW_MONTHS = new Set([11, 0, 1]);
 const PARTICLE_COUNT = 60;
 const MAX_DEVICE_PIXEL_RATIO = 2;
+const BUFFER_HEIGHT_STEP = 64;
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
-let activeScene = null;
+let stopSnow = null;
 
 function onReady(callback) {
     if (document.readyState === 'loading') {
@@ -26,25 +27,25 @@ function getReducedMotionQuery() {
 
 class SnowParticle {
     constructor(width, height) {
-        this.reset(width, height);
-        this.y = Math.random() * height;
+        this.reset(width, Math.random() * height);
     }
 
-    reset(width, height) {
+    reset(width, y = -10) {
+        const depth = Math.random();
         this.x = Math.random() * width;
-        this.y = -10;
-        this.vx = Math.random() - 0.5;
-        this.vy = Math.random() + 0.5;
-        this.size = Math.random() * 2 + 1;
-        this.opacity = Math.random() * 0.5 + 0.2;
+        this.y = y;
+        this.size = 1 + depth * 2;
+        this.opacity = 0.2 + depth * 0.5;
+        this.vy = 30 + depth * 60;
+        this.vx = (Math.random() - 0.5) * this.vy * 0.65;
     }
 
-    update(width, height) {
-        this.x += this.vx;
-        this.y += this.vy;
+    update(width, height, seconds) {
+        this.x += this.vx * seconds;
+        this.y += this.vy * seconds;
 
-        if (this.y > height) {
-            this.reset(width, height);
+        if (this.y - this.size >= height) {
+            this.reset(width);
         }
 
         if (this.x > width) {
@@ -55,97 +56,106 @@ class SnowParticle {
     }
 
     draw(ctx) {
-        ctx.fillStyle = `rgba(255, 255, 255, ${this.opacity})`;
+        ctx.globalAlpha = this.opacity;
         ctx.beginPath();
         ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
         ctx.fill();
     }
 }
 
-function createSnowScene(navContainer) {
-    if (!navContainer || navContainer.querySelector('.snow-canvas')) return null;
+function startSnow(backdrop) {
+    if (!backdrop) return null;
 
     const canvas = document.createElement('canvas');
     canvas.className = 'snow-canvas';
+    canvas.height = 0;
     canvas.setAttribute('aria-hidden', 'true');
-    navContainer.appendChild(canvas);
-
     const ctx = canvas.getContext('2d');
-    if (!ctx) {
-        canvas.remove();
-        return null;
-    }
+    if (!ctx) return null;
+    backdrop.appendChild(canvas);
 
-    let width = 1;
-    let height = 1;
+    let bounds = backdrop.getBoundingClientRect();
+    let width = bounds.width;
+    let height = bounds.height;
     let animationFrameId = 0;
-    const particles = [];
+    let previousTime = null;
+    const particles = Array.from({ length: PARTICLE_COUNT }, () => new SnowParticle(width, height));
 
-    function resize() {
-        const rect = navContainer.getBoundingClientRect();
-        width = Math.max(1, Math.round(rect.width));
-        height = Math.max(1, Math.round(rect.height));
-
+    function resize(rect) {
+        const scaleX = rect.width / (width || 1);
+        const scaleY = rect.height / (height || 1);
+        for (const particle of particles) {
+            particle.x *= scaleX;
+            if (scaleY > 1) {
+                particle.y *= scaleY;
+            } else if (scaleY < 1 && particle.y - particle.size >= rect.height) {
+                particle.reset(rect.width, Math.random() * rect.height);
+            }
+        }
+        width = rect.width;
+        height = rect.height;
         const dpr = Math.min(window.devicePixelRatio || 1, MAX_DEVICE_PIXEL_RATIO);
-        canvas.width = Math.round(width * dpr);
-        canvas.height = Math.round(height * dpr);
-        canvas.style.width = `${width}px`;
-        canvas.style.height = `${height}px`;
+        const pixelWidth = Math.max(1, Math.round(width * dpr));
+        const pixelHeight = Math.ceil(height * dpr);
+        if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+        // Grow the buffer in steps as the header expands during scrolling
+        if (canvas.height < pixelHeight) {
+            canvas.height = Math.ceil(pixelHeight / BUFFER_HEIGHT_STEP) * BUFFER_HEIGHT_STEP;
+        }
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = 'white';
     }
 
-    function animate() {
+    function animate(time) {
+        if (bounds) {
+            resize(bounds);
+            bounds = null;
+        }
+        const seconds = previousTime === null ? 0 : Math.min(time - previousTime, 50) / 1000;
+        previousTime = time;
         ctx.clearRect(0, 0, width, height);
 
-        particles.forEach(particle => {
-            particle.update(width, height);
+        for (const particle of particles) {
+            particle.update(width, height, seconds);
             particle.draw(ctx);
-        });
+        }
 
         animationFrameId = window.requestAnimationFrame(animate);
     }
 
-    function ensureParticles() {
-        while (particles.length < PARTICLE_COUNT) {
-            particles.push(new SnowParticle(width, height));
-        }
+    function measure() {
+        bounds = backdrop.getBoundingClientRect();
     }
 
     const resizeObserver = typeof ResizeObserver === 'function'
-        ? new ResizeObserver(resize)
+        ? new ResizeObserver(([entry]) => { bounds = entry.contentRect; })
         : null;
+    if (resizeObserver) resizeObserver.observe(backdrop);
+    else window.addEventListener('resize', measure);
 
-    function start() {
-        resize();
-        ensureParticles();
-
-        if (resizeObserver) {
-            resizeObserver.observe(navContainer);
-        } else {
-            window.addEventListener('resize', resize);
-        }
-
-        if (!animationFrameId) {
+    function setVisible(visible) {
+        if (visible && !animationFrameId) {
             animationFrameId = window.requestAnimationFrame(animate);
-        }
-    }
-
-    function destroy() {
-        if (animationFrameId) {
+        } else if (!visible && animationFrameId) {
             window.cancelAnimationFrame(animationFrameId);
             animationFrameId = 0;
+            previousTime = null;
         }
-
-        if (resizeObserver) {
-            resizeObserver.disconnect();
-        } else {
-            window.removeEventListener('resize', resize);
-        }
-
-        canvas.remove();
     }
 
-    return { start, destroy };
+    const visibilityObserver = typeof IntersectionObserver === 'function'
+        ? new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting))
+        : null;
+    if (visibilityObserver) visibilityObserver.observe(backdrop);
+    else setVisible(true);
+
+    return () => {
+        setVisible(false);
+        visibilityObserver?.disconnect();
+        resizeObserver?.disconnect();
+        window.removeEventListener('resize', measure);
+        canvas.remove();
+    };
 }
 
 export function initSeasonalSnow() {
@@ -155,14 +165,13 @@ export function initSeasonalSnow() {
         const shouldRun = isSnowSeason() && !reducedMotionQuery?.matches;
 
         if (!shouldRun) {
-            activeScene?.destroy();
-            activeScene = null;
+            stopSnow?.();
+            stopSnow = null;
             return;
         }
 
-        if (!activeScene) {
-            activeScene = createSnowScene(document.querySelector('.nav-container'));
-            activeScene?.start();
+        if (!stopSnow) {
+            stopSnow = startSnow(document.getElementById('headerMorphBackdrop'));
         }
     }
 
