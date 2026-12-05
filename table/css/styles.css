@@ -963,7 +963,6 @@ table.build-reveal-table tbody tr.spoiler-content-row {
   border: solid var(--tree-line);
   border-width: 0 0 1.5px 1.5px;
   border-bottom-left-radius: 8px;
-  transition: border-color 160ms ease;
   pointer-events: none;
 }
 
@@ -980,8 +979,8 @@ table.build-reveal-table tbody tr.spoiler-content-row {
   transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
 }
 
-.version-cell.build-hovered .build-tree-junction {
-  border-color: #88ab95;
+.build-family-hovered {
+  --tree-line: #88ab95;
 }
 
 .version-cell.build-hovered:has(.spoiler-toggle.expanded) .version-line-top::before,
@@ -2773,7 +2772,6 @@ giscus-widget::part(iframe) {
   .spoiler-toggle,
   .version-cell:has(.spoiler-toggle)::after,
   .version-cell:has(.spoiler-toggle) .version-line-top::before,
-  .build-tree-junction,
   .build-tree-junction::after,
   .spoiler-content-row .version-cell .short-version,
   .full-version,

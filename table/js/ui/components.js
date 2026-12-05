@@ -5,6 +5,7 @@ import { createCommentButton } from './comments.js';
 
 const familyOrigins = new Map();
 const dirtyOrigins = new Set();
+const familyHoverHandlers = new WeakMap();
 let familyObserver;
 let originFrame = null;
 
@@ -19,6 +20,12 @@ export function initBuildHover() {
         while (row && !row.querySelector('.version-cell')) row = row.previousElementSibling;
         const cell = row?.querySelector('.version-cell') || null;
         if (cell === hoveredCell) return;
+        const previousFamily = familyHoverHandlers.get(hoveredCell?.parentElement);
+        const nextFamily = familyHoverHandlers.get(row);
+        if (previousFamily !== nextFamily) {
+            previousFamily?.(false);
+            nextFamily?.(true);
+        }
         hoveredCell?.classList.remove('build-hovered');
         cell?.classList.add('build-hovered');
         hoveredCell = cell;
@@ -195,6 +202,10 @@ export function connectBuildFamily(parents, button, key, initiallyExpanded, crea
     let animation = null;
     let expanded = initiallyExpanded;
 
+    function setFamilyHovered(active) {
+        for (const row of parents.concat(children || [])) row.classList.toggle('build-family-hovered', active);
+    }
+
     function updateControls() {
         button.classList.toggle('expanded', expanded);
         button.setAttribute('aria-expanded', String(expanded));
@@ -206,6 +217,11 @@ export function connectBuildFamily(parents, button, key, initiallyExpanded, crea
     function mountChildren() {
         if (children) return;
         children = createChildren();
+        const hovered = parents[0].classList.contains('build-family-hovered');
+        for (const child of children) {
+            familyHoverHandlers.set(child, setFamilyHovered);
+            if (hovered) child.classList.add('build-family-hovered');
+        }
         lastOrigin = children.find(row => row.classList.contains('build-branch-last') && row.querySelector('.version-cell'));
         observeFamilyOrigin(parents[0]);
         observeFamilyOrigin(lastOrigin);
@@ -233,6 +249,7 @@ export function connectBuildFamily(parents, button, key, initiallyExpanded, crea
     }
 
     for (const parent of parents) {
+        familyHoverHandlers.set(parent, setFamilyHovered);
         parent.dataset.buildFamily = key;
         parent.classList.add('build-family-parent');
     }
